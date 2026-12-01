@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>What did I miss today?</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2f6ef;--surface:#fff;--ink:#1b3022;--muted:#58695d;--line:#d5dfd2;--good:#2f7d4f;--on:#dff0e4;--over:#c4412b;--warn:#fbe6e1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a15;--surface:#1b261f;--ink:#e8f0e6;--muted:#a1b2a5;--line:#2f4034;--good:#5cc489;--on:#23402d;--over:#ef7a63;--warn:#3d2420;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121a15;--surface:#1b261f;--ink:#e8f0e6;--muted:#a1b2a5;--line:#2f4034;--good:#5cc489;--on:#23402d;--over:#ef7a63;--warn:#3d2420;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:26px 18px 56px}
+h1{font-size:clamp(1.9rem,8vw,2.8rem);line-height:1.05;margin:0 0 8px;font-weight:800;letter-spacing:-.02em}
+.lead{color:var(--muted);margin:0 0 20px}
+h2{font-size:1.1rem;margin:24px 0 10px;font-weight:600}
+.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.day{flex:1 0 auto;min-width:48px;padding:9px 6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:600 .95rem inherit;font-family:inherit;cursor:pointer;text-align:center}
+.day small{display:block;font-weight:400;color:var(--muted);font-size:.7rem}
+.day[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:#fff}
+.day[aria-pressed="true"] small{color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:400 1rem inherit;font-family:inherit;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--on);border-color:var(--good);font-weight:600}
+.chip.bad[aria-pressed="true"]{background:var(--warn);border-color:var(--over)}
+button:focus-visible{outline:3px solid var(--good);outline-offset:2px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:10px}
+.box h3{margin:0 0 6px;font-size:1.05rem}
+.box ul{margin:6px 0 0;padding-left:20px}
+.box li{margin:6px 0}
+.ok{color:var(--good);font-weight:600}
+.no{color:var(--over);font-weight:600}
+.muted{color:var(--muted);font-size:.9rem}
+.note{color:var(--muted);font-size:.8rem;margin-top:22px}
+.inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.inputs label{font-size:.9rem;color:var(--muted)}.inputs input{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:600 1rem inherit;font-family:inherit}.inputs input:focus-visible{outline:3px solid var(--good);outline-offset:2px}.track{height:12px;background:var(--line);border-radius:6px;margin:6px 0 12px;overflow:hidden}.fill{height:100%;background:var(--good);border-radius:6px}#pct p{margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>What did I miss?</h1>
+<p class="lead">Pick a day, tap the foods you ate that day, and see what to add.</p>
+
+<div class="days" id="days" role="group" aria-label="Day of the week"></div>
+
+<h2>What I ate</h2>
+<div class="chips" id="eat" role="group" aria-label="Foods eaten"></div>
+<h2>Also had</h2>
+<div class="chips" id="bad" role="group" aria-label="Foods to limit"></div>
+
+<h2>Body weight and protein</h2>
+<div class="inputs"><label>Body weight (kg)<input id="kg" type="number" inputmode="decimal" min="0" max="300"></label><label>Protein eaten this day (g)<input id="pg" type="number" inputmode="decimal" min="0" max="500"></label></div>
+<p class="muted">Rough protein: 1 egg ≈ 6 g, 1 katori dal ≈ 7 g, 100 g chicken or fish ≈ 25 g, 1 glass milk ≈ 8 g.</p>
+<div class="box" id="pct" aria-live="polite"></div>
+<div class="box" id="res" aria-live="polite"></div>
+<div class="box" id="wk"></div>
+<p class="note">General healthy-eating guidance for adults, not medical advice. If you have a health condition or allergy, check with a doctor or dietitian.</p>
+</main>
+<script>
+var DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+var FOODS=[
+ {id:"grain",n:"Grains (rice, roti, oats)"},{id:"pulse",n:"Dal / pulses"},{id:"egg",n:"Eggs"},
+ {id:"meat",n:"Chicken / fish"},{id:"milk",n:"Milk / curd"},{id:"leaf",n:"Leafy greens"},
+ {id:"veg",n:"Vegetables"},{id:"fruit",n:"Fruits"},{id:"nut",n:"Nuts / seeds"},{id:"water",n:"8+ glasses of water"}
+];
+var BAD=[{id:"sugar",n:"Sweets / sugary drinks"},{id:"fried",n:"Fried / packaged snacks"},{id:"salt",n:"Pickle / chips / instant noodles"}];
+// what the body needs each day, and what to add if it is missing
+var NEED=[
+ {k:"grain",n:"Whole grains",add:"oats, millets, brown rice or whole wheat roti",has:["grain"]},
+ {k:"prot",n:"Protein",add:"eggs, dal, chickpeas, chicken or fish",has:["pulse","egg","meat"]},
+ {k:"milk",n:"Milk or curd",add:"a glass of milk or a bowl of curd",has:["milk"]},
+ {k:"leaf",n:"Leafy greens",add:"spinach, kale, broccoli or fenugreek leaves",has:["leaf"]},
+ {k:"veg",n:"Vegetables",add:"carrot, beans, tomato, gourd or brinjal",has:["veg"]},
+ {k:"fruit",n:"Fruit",add:"1–2 fruits such as banana, orange, papaya or berries",has:["fruit"]},
+ {k:"nut",n:"Nuts or seeds",add:"a small handful of almonds, walnuts, chia or flaxseeds",has:["nut"]},
+ {k:"water",n:"Water",add:"more water until you reach about 8 glasses",has:["water"]}
+];
+var SWAP={sugar:"Cut back on sweets and sugary drinks. Try fruit or tea without sugar.",fried:"Cut back on fried and packaged snacks. Try roasted chana, nuts or sprouts.",salt:"Cut back on salty foods. Flavour with fresh vegetables and herbs instead."};
+var sel=0,data=DAYS.map(function(){return {}}),prot=DAYS.map(function(){return 0}),bw=0;
+function bar(p){return '<div class="track"><div class="fill" style="width:'+Math.min(100,p)+'%"></div></div>'}
+function suggest(r){return 'about '+Math.ceil(r/6)+' egg(s), or '+Math.ceil(r/7)+' katori of dal, or '+(Math.ceil(r*4/10)*10)+' g chicken or fish'}
+function drawPct(){
+ var p=document.getElementById('pg');if(document.activeElement!==p)p.value=prot[sel]||'';
+ var need=bw*0.8,got=prot[sel]||0,ate=Object.keys(data[sel]).length;
+ var fg=ate?Math.round((NEED.length-missing(sel).length)/NEED.length*100):0;
+ var h='<h3>Nutrition percentage for '+DAYS[sel]+'</h3><p>Food groups covered: <b>'+fg+'%</b></p>'+bar(fg);
+ if(!bw)h+='<p class="muted">Enter your body weight to see your protein percentage.</p>';
+ else{var pc=Math.round(got/need*100);h+='<p>Protein: <b>'+got+' g of '+Math.round(need)+' g</b> needed ('+pc+'%)</p>'+bar(pc);
+  if(got<need)h+='<p class="no">Add about '+Math.ceil(need-got)+' g more protein: '+suggest(Math.ceil(need-got))+'.</p>';
+  else h+='<p class="ok">You met your protein need for this day.</p>';
+  h+='<p class="muted">Need is 0.8 g per kg of body weight, a general guide for healthy adults.</p>';}
+ document.getElementById('pct').innerHTML=h;
+}
+function chips(list,box,cls){
+ var h="";list.forEach(function(f){h+='<button type="button" class="chip '+cls+'" data-id="'+f.id+'" aria-pressed="false">'+f.n+'</button>'});
+ document.getElementById(box).innerHTML=h;
+}
+chips(FOODS,"eat","");chips(BAD,"bad","bad");
+function drawDays(){drawPct();
+ var h="";DAYS.forEach(function(d,i){
+  var n=Object.keys(data[i]).length;
+  h+='<button type="button" class="day" data-day="'+i+'" aria-pressed="'+(i===sel)+'">'+d+'<small>'+(n?missing(i).length+' missed':'–')+'</small></button>';
+ });
+ document.getElementById("days").innerHTML=h;
+}
+function missing(i){
+ return NEED.filter(function(x){return !x.has.some(function(id){return data[i][id]})});
+}
+function render(){
+ document.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed",!!data[sel][c.dataset.id])});
+ var res=document.getElementById("res"),ate=Object.keys(data[sel]).length;
+ if(!ate){res.innerHTML='<h3>'+DAYS[sel]+'</h3><p class="muted">Tap the foods you ate on this day.</p>';}
+ else{
+  var m=missing(sel),h='<h3>'+DAYS[sel]+'</h3>';
+  if(!m.length)h+='<p class="ok">You covered every food group. Nice.</p>';
+  else{h+='<p class="no">You missed '+m.length+' of '+NEED.length+' groups. Add:</p><ul>';
+   m.forEach(function(x){h+='<li><b>'+x.n+'</b>: '+x.add+'</li>'});h+='</ul>';}
+  var w=BAD.filter(function(b){return data[sel][b.id]});
+  if(w.length){h+='<p class="no" style="margin-top:12px">Go easy on:</p><ul>';w.forEach(function(b){h+='<li>'+SWAP[b.id]+'</li>'});h+='</ul>';}
+  res.innerHTML=h;
+ }
+ var wk=document.getElementById("wk"),cnt={},days=0;
+ DAYS.forEach(function(d,i){if(Object.keys(data[i]).length){days++;missing(i).forEach(function(x){cnt[x.n]=(cnt[x.n]||0)+1})}});
+ if(days<2){wk.style.display="none"}
+ else{wk.style.display="";var ks=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]});
+  var h='<h3>Your week so far ('+days+' days)</h3>';
+  if(!ks.length)h+='<p class="ok">You covered every group on every day.</p>';
+  else{h+='<p class="muted">Groups you missed most often:</p><ul>';ks.slice(0,4).forEach(function(k){h+='<li>'+k+': missed on '+cnt[k]+' of '+days+' days</li>'});h+='</ul>';}
+  wk.innerHTML=h;}
+ drawDays();
+}
+document.addEventListener("input",function(e){
+ if(e.target.id==="kg")bw=parseFloat(e.target.value)||0;
+ if(e.target.id==="pg")prot[sel]=parseFloat(e.target.value)||0;
+ drawPct();
+});
+document.addEventListener("click",function(e){
+ var c=e.target.closest(".chip"),d=e.target.closest(".day");
+ if(c){var id=c.dataset.id;if(data[sel][id])delete data[sel][id];else data[sel][id]=1;render();}
+ else if(d){sel=parseInt(d.dataset.day);render();}
+});
+render();
+</script>
+</body>
+</html>
